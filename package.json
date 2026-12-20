@@ -1,0 +1,11 @@
+{
+  "name": "nonogram",
+  "private": true,
+  "description": "Type in a nonogram's row and column clues and see the picture they hide, solved line by line. 5 × 5 up to 20 × 20.",
+  "scripts": {
+    "test": "node --test"
+  },
+  "devDependencies": {
+    "playset": "^1.1.0"
+  }
+}

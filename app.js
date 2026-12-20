@@ -1,0 +1,238 @@
+/* Nonogram Solver: the page. The rules and the solver live in solver.js. */
+(() => {
+  "use strict";
+  const S = window.NonogramSolver;
+  const STORAGE_KEY = "nonogram";
+  const HISTORY_LIMIT = 200;
+  const MAX_MS = 4000; // past this, the solver gives up rather than freeze the page
+
+  const $ = (id) => document.getElementById(id);
+  const boardEl = $("board");
+  const colCluesEl = $("col-clues");
+  const rowCluesEl = $("row-clues");
+  const pictureEl = $("picture");
+  const bar = $("bar");
+  const said = $("said");
+  const note = $("note");
+  const sizesEl = $("sizes");
+  const clueIn = $("clue");
+
+  const fresh = (n) => ({ size: n, rows: Array.from({ length: n }, () => []), cols: Array.from({ length: n }, () => []) });
+
+  /** A saved puzzle, or a fresh 10 × 10: whatever comes in, a good state comes out. */
+  function normalize(s) {
+    const n = s && S.SIZES.includes(s.size) ? s.size : 10;
+    const good = (ls) => Array.isArray(ls) && ls.length === n &&
+      ls.every((l) => Array.isArray(l) && l.length <= n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= n));
+    if (!s || !good(s.rows) || !good(s.cols)) return { ...fresh(n), solved: false };
+    return { size: n, rows: s.rows.map((l) => l.slice()), cols: s.cols.map((l) => l.slice()), solved: !!s.solved };
+  }
+
+  let state = normalize(null);
+  let history = Playset.store.history(HISTORY_LIMIT);
+  let line = 0; // the line being edited: rows are 0 to n − 1, columns n to 2n − 1
+  let answer = null;
+  let pending = 0;
+
+  const clueAt = (k) => (k < state.size ? state.rows[k] : state.cols[k - state.size]);
+  const nameOf = (k) => (k < state.size ? `Row ${k + 1}` : `Column ${k - state.size + 1}`);
+
+  function load() {
+    const saved = Playset.store.read(STORAGE_KEY);
+    if (!saved || typeof saved !== "object") return;
+    state = normalize(saved.state);
+    history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
+    if (Number.isInteger(saved.line) && saved.line >= 0 && saved.line < 2 * state.size) line = saved.line;
+  }
+
+  function save() {
+    Playset.store.write(STORAGE_KEY, { state, line, history: history.list }, { shrink: () => history.halve() });
+  }
+
+  function change(next) {
+    history.push(state);
+    state = normalize({ ...next, solved: false });
+    if (line >= 2 * state.size) line = 0;
+    forget();
+    update();
+  }
+
+  function forget() {
+    answer = null;
+    pending++;
+    show("");
+  }
+
+  /* ---------- the board ---------- */
+
+  let builtFor = 0;
+  let squares = [], rowEls = [], colEls = [];
+
+  function build() {
+    const n = state.size;
+    if (builtFor === n) return;
+    builtFor = n;
+    boardEl.style.setProperty("--n", n);
+    for (const el of [colCluesEl, rowCluesEl, pictureEl]) el.textContent = "";
+    const clueButton = (k) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "ps-plain line " + (k < n ? "line--row" : "line--col");
+      b.dataset.line = k;
+      return b;
+    };
+    colEls = Array.from({ length: n }, (_, c) => colCluesEl.appendChild(clueButton(n + c)));
+    rowEls = Array.from({ length: n }, (_, r) => rowCluesEl.appendChild(clueButton(r)));
+    squares = Array.from({ length: n * n }, (_, i) => {
+      const el = document.createElement("span");
+      const r = Math.floor(i / n), c = i % n;
+      el.className = "sq" + (c % 5 === 4 && c < n - 1 ? " c5" : "") + (r % 5 === 4 && r < n - 1 ? " r5" : "");
+      return pictureEl.appendChild(el);
+    });
+    sizesEl.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-checked", String(+b.dataset.size === n)));
+  }
+
+  function draw() {
+    build();
+    const n = state.size;
+    const bad = S.clashes(state.rows, state.cols);
+    // Room for the clues: as many numbers as the longest one has.
+    const rk = Math.max(1, ...state.rows.map((l) => l.length)), ck = Math.max(1, ...state.cols.map((l) => l.length));
+    const across = n + rk * 0.72, down = n + ck * 0.62;
+    boardEl.style.gridTemplateColumns = `${rk * 0.72}fr ${n}fr`;
+    boardEl.style.gridTemplateRows = `${ck * 0.62}fr ${n}fr`;
+    boardEl.style.aspectRatio = `${across} / ${down}`;
+    boardEl.style.setProperty("--units", across);
+    const fill = (el, k, clue, wrong) => {
+      el.textContent = "";
+      for (const v of clue) el.appendChild(document.createElement("span")).textContent = v;
+      el.classList.toggle("is-current", k === line);
+      el.classList.toggle("is-error", wrong);
+      el.classList.toggle("is-blank", !clue.length);
+      el.setAttribute("aria-label", `${nameOf(k)}: ${clue.length ? clue.join(" ") : "blank"}`);
+    };
+    rowEls.forEach((el, r) => fill(el, r, state.rows[r], bad.rows.includes(r)));
+    colEls.forEach((el, c) => fill(el, n + c, state.cols[c], bad.cols.includes(c)));
+    squares.forEach((el, i) => {
+      const r = Math.floor(i / n), c = i % n;
+      el.classList.toggle("is-on", !!answer && answer[i] === 1);
+      el.classList.toggle("is-lit", line < n ? r === line : c === line - n);
+    });
+    pictureEl.setAttribute("aria-label", answer ? `The picture, row by row: ${Array.from({ length: n }, (_, r) => answer.slice(r * n, r * n + n).map((v) => (v ? "filled" : "empty")).join(" ")).join("; ")}` : "The picture, not solved yet");
+    $("line-name").textContent = nameOf(line);
+    if (document.activeElement !== clueIn) clueIn.value = clueAt(line).join(" ");
+    clueIn.classList.toggle("is-invalid", line < n ? bad.rows.includes(line) : bad.cols.includes(line - n));
+    $("undo").disabled = !history.canUndo();
+    $("clear").disabled = !state.rows.some((l) => l.length) && !state.cols.some((l) => l.length);
+    $("solve").disabled = $("clear").disabled;
+  }
+
+  function update() {
+    draw();
+    save();
+  }
+
+  function show(how, words) {
+    bar.className = "ps-status-bar" + (how ? " " + how : "");
+    note.hidden = !words;
+    note.textContent = words || "";
+    said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words || "No picture fits these clues." : "";
+  }
+
+  function solve() {
+    const mine = ++pending;
+    show("is-busy");
+    setTimeout(() => {
+      if (mine !== pending) return;
+      const { rows, cols } = state;
+      const bad = S.clashes(rows, cols);
+      const sum = (ls) => ls.reduce((t, l) => t + l.reduce((a, b) => a + b, 0), 0);
+      answer = null;
+      state.solved = false;
+      if (bad.rows.length || bad.cols.length) {
+        const k = bad.rows.length ? bad.rows[0] : state.size + bad.cols[0];
+        show("is-error", `${nameOf(k)}'s clue is too long to fit.`);
+      } else if (sum(rows) !== sum(cols)) {
+        show("is-error", `The rows fill ${sum(rows)} squares but the columns fill ${sum(cols)}. One of the clues is off.`);
+      } else {
+        const found = S.solveAll(rows, cols, 2, MAX_MS);
+        answer = found[0] || null;
+        state.solved = !!answer && !found.gaveUp;
+        if (!answer && found.gaveUp) show("is-error", "This one was taking too long, so it stopped. Check the clues.");
+        else if (!answer) show("is-error", "No picture fits these clues.");
+        else if (found.length > 1) show("is-done", "More than one picture fits these clues. Here's one.");
+        else if (found.gaveUp) show("is-done", "Here's one answer. It ran out of time to check for a second.");
+        else show("is-done");
+      }
+      update();
+    }, 30);
+  }
+
+  function goTo(k) {
+    line = (k + 2 * state.size) % (2 * state.size);
+    clueIn.value = clueAt(line).join(" ");
+    update();
+  }
+
+  /* ---------- events ---------- */
+
+  boardEl.addEventListener("click", (e) => {
+    const b = e.target.closest(".line");
+    if (!b) return;
+    goTo(+b.dataset.line);
+    if (e.detail !== 0) clueIn.focus({ preventScroll: true });
+  });
+
+  clueIn.addEventListener("input", () => {
+    const clue = S.readClue(clueIn.value).map((v) => Math.min(v, 99));
+    const n = state.size, now = clueAt(line);
+    if (clue.join() === now.join()) return;
+    // A clue can't have more numbers than squares; anything past that is dropped.
+    const next = { ...state, rows: state.rows.slice(), cols: state.cols.slice() };
+    const keep = clue.slice(0, n).map((v) => Math.min(v, n));
+    if (line < n) next.rows[line] = keep; else next.cols[line - n] = keep;
+    if (keep.join() === now.join()) return;
+    change(next);
+  });
+
+  clueIn.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); goTo(line + 1); }
+  });
+  clueIn.addEventListener("blur", () => { clueIn.value = clueAt(line).join(" "); });
+
+  $("prev").addEventListener("click", () => goTo(line - 1));
+  $("next").addEventListener("click", () => goTo(line + 1));
+  $("solve").addEventListener("click", solve);
+
+  sizesEl.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-size]");
+    const n = b && +b.dataset.size;
+    if (!n || n === state.size) return;
+    line = 0;
+    change(fresh(n));
+  });
+
+  $("undo").addEventListener("click", () => {
+    if (!history.canUndo()) return;
+    state = normalize({ ...history.undo(), solved: false });
+    if (line >= 2 * state.size) line = 0;
+    clueIn.value = clueAt(line).join(" ");
+    forget();
+    update();
+  });
+
+  $("clear").addEventListener("click", () => { line = 0; change(fresh(state.size)); clueIn.value = ""; });
+
+  let lastPuzzle = null;
+  $("random").addEventListener("click", () => {
+    const text = Playset.random.another(NonogramPuzzles[state.size], lastPuzzle);
+    lastPuzzle = text;
+    line = 0;
+    change(S.parse(text));
+    clueIn.value = clueAt(line).join(" ");
+  });
+
+  load();
+  draw();
+  if (state.solved) solve();
+})();

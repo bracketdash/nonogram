@@ -1,0 +1,176 @@
+/* Nonogram Solver: only what's particular to this app.
+   The frame and colors come from Playset (playset.css). */
+
+/* The board: column clues across the top, row clues down the left, the picture
+   in the corner they share. app.js sizes the clue areas to the longest clue and
+   sets the aspect ratio, so every square stays square. */
+.board-wrap {
+  container-type: inline-size;
+}
+
+.board {
+  --n: 10;
+  --units: 12;
+  --sq: calc(100cqw / var(--units));
+  display: grid;
+  width: 100%;
+}
+
+.corner {
+  grid-area: 1 / 1;
+}
+
+.col-clues,
+.row-clues,
+.picture {
+  display: grid;
+  gap: 1px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.col-clues {
+  grid-area: 1 / 2;
+  grid-template-columns: repeat(var(--n), 1fr);
+  padding: 0 1px;
+}
+
+.row-clues {
+  grid-area: 2 / 1;
+  grid-template-rows: repeat(var(--n), 1fr);
+  padding: 1px 0;
+}
+
+.picture {
+  background: var(--ps-line-strong);
+  border: 1px solid var(--ps-ink);
+  border-radius: 2px;
+  grid-area: 2 / 2;
+  grid-template-columns: repeat(var(--n), 1fr);
+  grid-template-rows: repeat(var(--n), 1fr);
+}
+
+/* A clue: its numbers, packed against the picture. */
+.line {
+  border-radius: 3px;
+  color: var(--ps-ink);
+  display: flex;
+  font-size: calc(var(--sq) * 0.5);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--ps-weight-bold);
+  line-height: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.line--row {
+  align-items: center;
+  gap: calc(var(--sq) * 0.22);
+  justify-content: flex-end;
+  padding-right: calc(var(--sq) * 0.2);
+}
+
+.line--col {
+  align-items: center;
+  flex-direction: column;
+  gap: calc(var(--sq) * 0.12);
+  justify-content: flex-end;
+  padding-bottom: calc(var(--sq) * 0.15);
+}
+
+.line:nth-child(odd) {
+  background: var(--ps-surface-2);
+}
+
+.line.is-current {
+  background: var(--ps-accent-soft);
+  box-shadow: inset 0 0 0 2px var(--ps-accent);
+}
+
+.line.is-error {
+  color: var(--ps-danger);
+}
+
+.sq {
+  background: var(--ps-surface);
+}
+
+/* Every fifth line a little darker, to count by. */
+.sq.c5 { box-shadow: 1px 0 0 var(--ps-ink); }
+.sq.r5 { box-shadow: 0 1px 0 var(--ps-ink); }
+.sq.c5.r5 { box-shadow: 1px 0 0 var(--ps-ink), 0 1px 0 var(--ps-ink), 1px 1px 0 var(--ps-ink); }
+
+.sq.is-lit {
+  background: var(--ps-accent-soft);
+}
+
+.sq.is-on {
+  background: var(--ps-accent);
+}
+
+.ps-status-bar {
+  margin-top: var(--ps-space-3);
+}
+
+.note {
+  margin: var(--ps-space-2) 0 0;
+  text-align: center;
+}
+
+/* The second pane: the clue being edited, with steps either side. */
+.edit {
+  align-items: flex-end;
+  display: flex;
+  gap: var(--ps-space-2);
+  margin-top: var(--ps-space-4);
+}
+
+.edit-field {
+  flex: 1;
+  margin: 0;
+}
+
+.edit-field input {
+  text-align: center;
+  width: 100%;
+}
+
+.step {
+  flex: none;
+  padding: 0;
+  width: 44px;
+}
+
+.step svg {
+  display: block;
+  margin: 0 auto;
+}
+
+.step svg path {
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.panel-hint {
+  margin: var(--ps-space-2) 0 var(--ps-space-3);
+  text-align: center;
+}
+
+.legend {
+  margin: var(--ps-space-3) 0;
+  text-align: center;
+}
+
+.tools {
+  display: flex;
+  gap: var(--ps-space-2);
+  justify-content: center;
+  margin: var(--ps-space-4) 0 var(--ps-space-2);
+}
+
+@media (min-width: 960px) {
+  .ps-pane > .edit { margin-top: 0; }
+}
