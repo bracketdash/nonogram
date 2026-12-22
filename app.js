@@ -19,11 +19,11 @@
 
   const fresh = (n) => ({ size: n, rows: Array.from({ length: n }, () => []), cols: Array.from({ length: n }, () => []) });
 
-  /** A saved puzzle, or a fresh 10 × 10: whatever comes in, a good state comes out. */
+  /** A saved puzzle, or a fresh 10 × 10: whatever comes in, a good state comes out. A clue may be too long for its line: it shows red. */
   function normalize(s) {
     const n = s && S.SIZES.includes(s.size) ? s.size : 10;
     const good = (ls) => Array.isArray(ls) && ls.length === n &&
-      ls.every((l) => Array.isArray(l) && l.length <= n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= n));
+      ls.every((l) => Array.isArray(l) && l.length <= n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= 99));
     if (!s || !good(s.rows) || !good(s.cols)) return { ...fresh(n), solved: false };
     return { size: n, rows: s.rows.map((l) => l.slice()), cols: s.cols.map((l) => l.slice()), solved: !!s.solved };
   }
@@ -189,7 +189,7 @@
     if (clue.join() === now.join()) return;
     // A clue can't have more numbers than squares; anything past that is dropped.
     const next = { ...state, rows: state.rows.slice(), cols: state.cols.slice() };
-    const keep = clue.slice(0, n).map((v) => Math.min(v, n));
+    const keep = clue.slice(0, n);
     if (line < n) next.rows[line] = keep; else next.cols[line - n] = keep;
     if (keep.join() === now.join()) return;
     change(next);
