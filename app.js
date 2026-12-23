@@ -173,15 +173,23 @@
     update();
   }
 
-  /** Find the answer and show it all, or with `step`, only its next step ("resume" shows the steps shown before). */
-  function solve(step = false) {
-    if (step && answer && state.shown) { takeStep(); return; }
-    if (!step) state.shown = null;
-    latest = null;
+  /**
+   * Find the answer and show it all, or with `step`, only its next step ("resume" shows the steps
+   * shown before). Undo goes back to what was shown, unless this only brings back what was up (`again`).
+   */
+  function solve(step = false, again = false) {
+    if (step && answer && state.shown) {
+      history.push(normalize(state));
+      takeStep();
+      return;
+    }
     const mine = ++pending;
     show("is-busy");
     setTimeout(() => {
       if (mine !== pending) return;
+      const before = answer && !state.shown ? null : normalize(state); // null: all of the answer is up already
+      if (!step) state.shown = null;
+      latest = null;
       const { rows, cols } = state;
       const bad = S.clashes(rows, cols);
       const sum = (ls) => ls.reduce((t, l) => t + l.reduce((a, b) => a + b, 0), 0);
@@ -203,6 +211,7 @@
         else if (found.gaveUp) show("is-done", "Here's one answer. It ran out of time to check for a second.");
         else show("is-done");
       }
+      if (answer && before && !again) history.push(before);
       if (step && answer) {
         several = found.length > 1;
         state.solved = false;
@@ -258,13 +267,29 @@
     change(fresh(n));
   });
 
+  /** Is this the same puzzle, whatever is shown of its answer? */
+  const samePuzzle = (a, b) => JSON.stringify({ ...a, solved: 0, shown: 0 }) === JSON.stringify({ ...b, solved: 0, shown: 0 });
+
+  /** After a reload or an Undo: show as much of the answer as was up then. */
+  function showAgain() {
+    if (state.solved) solve(false, true);
+    else if (state.shown) solve("resume", true);
+  }
+
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
-    state = normalize({ ...history.undo(), solved: false, shown: null });
+    const was = state;
+    state = normalize(history.undo());
     if (line >= 2 * state.size) line = 0;
     clueIn.value = clueAt(line).join(" ");
+    if (answer && state.shown && samePuzzle(state, was)) { // a step or two back, or the steps from before Solve
+      pending++;
+      takeStep("resume");
+      return;
+    }
     forget();
     update();
+    showAgain();
   });
 
   $("clear").addEventListener("click", () => { line = 0; change(fresh(state.size)); clueIn.value = ""; });
@@ -280,6 +305,5 @@
 
   load();
   draw();
-  if (state.solved) solve();
-  else if (state.shown) solve("resume");
+  showAgain();
 })();

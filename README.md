@@ -10,7 +10,7 @@ A nonogram (also called Picross, Griddlers or paint by numbers) hides a picture 
 6. Or tap *Show one line* for just the next row or column worth looking at, with the squares its clue settles by itself. A dot marks a square known to be empty.
 7. Or fill in a random puzzle, one with exactly one answer.
 
-Undo goes back a step, Clear starts the size over, and the puzzle is saved in your browser.
+Undo goes back a step, whether that was Solve, one more line shown or a change to the puzzle, Clear starts the size over, and the puzzle is saved in your browser.
 
 ## How it works
 
