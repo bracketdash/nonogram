@@ -7,7 +7,8 @@ A nonogram (also called Picross, Griddlers or paint by numbers) hides a picture 
 3. Type each line's clue in the box: numbers in order, split by spaces, dots or commas (`3 1 2`). Enter (or the arrow beside the box) goes on to the next line: the rows top to bottom, then the columns left to right. Tap a clue beside the board to jump to it. Leave a line blank, or type 0, if nothing in it is filled.
 4. A clue too long for its line turns red.
 5. Tap Solve. If the rows and columns fill different numbers of squares, it says so (one of the clues was typed wrong). If no picture fits, the bar turns red. If more than one fits, it shows one and says so.
-6. Or fill in a random puzzle, one with exactly one answer.
+6. Or tap *Show one line* for just the next row or column worth looking at, with the squares its clue settles by itself. A dot marks a square known to be empty.
+7. Or fill in a random puzzle, one with exactly one answer.
 
 Undo goes back a step, Clear starts the size over, and the puzzle is saved in your browser.
 
@@ -21,8 +22,10 @@ Real puzzles take milliseconds. Clues from a random scatter of squares can have 
 
 The random puzzles (12 of each size, in `puzzles.js`) were made from random scatters of squares, smoothed into blobs for the bigger sizes; any whose clues fit more than one picture were thrown away.
 
+Showing one line at a time picks the row or column whose clue settles the most squares by itself. When no clue settles any, it shows the row with the fewest squares left, from the full answer, and says so.
+
 ## Built with
 
 [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the help window and the light / dark / system switch. Its utils plugin saves the puzzle with its undo history and picks the random puzzles. All of it loads from jsDelivr, so the folder is just the page, `app.js` (the page's code), `solver.js` (the rules and the solver), `puzzles.js` (the random puzzles) and `styles.css`. Open `index.html` straight from disk, or see it live.
 
-Tests: `npm install`, then `npm test`. `tests/solver.test.js` checks the clue reading and writing, the one-line logic against listing every filling of the line (3,000 lines, some with wrong clues or wrong squares), the whole solver against every picture of 3 × 3, 4 × 4 and 5 × 5 boards (every answer and only those, on 460 boards), that each puzzle in `puzzles.js` has exactly one answer, and that the time limit holds.
+Tests: `npm install`, then `npm test`. `tests/solver.test.js` checks the clue reading and writing, the one-line logic against listing every filling of the line (3,000 lines, some with wrong clues or wrong squares), the whole solver against every picture of 3 × 3, 4 × 4 and 5 × 5 boards (every answer and only those, on 460 boards), that each puzzle in `puzzles.js` has exactly one answer, and that the time limit holds. It also shows every puzzle a step at a time to the end, and checks that a step which gives a reason holds in every answer that fits what's shown, on puzzles with several answers.

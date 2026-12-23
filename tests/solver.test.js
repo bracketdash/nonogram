@@ -124,4 +124,48 @@ section("Hard cases", () => {
   eq("clues that add up differently have no answer", S.solveAll([[1], [1]], [[2], [1]]).length, 0);
 });
 
+section("A step at a time", () => {
+  // Every puzzle can be shown whole, one step at a time. Then with clues taken out, so there
+  // are several answers: a step that says why must be right in every one that fits what's shown.
+  const start = (p) => new Array(p.size * p.size).fill(S.UNKNOWN);
+  const as = (v) => (v ? S.FILLED : S.EMPTY);
+  const holds = (shown, a) => shown.every((v, i) => !v || v === as(a[i]));
+  const fresh = (shown, s) => s.got.length > 0 && s.got.every(([i]) => !shown[i]);
+  const agrees = (s, a) => s.got.every(([i, v]) => v === as(a[i]));
+  const add = (shown, s) => { const out = shown.slice(); for (const [i, v] of s.got) out[i] = v; return out; };
+  const complete = (shown, a) => a.every((v, i) => !v || shown[i] === S.FILLED);
+  const read = (n, text) => S.parse(text);
+  const answers = (p, limit) => S.solveAll(p.rows, p.cols, limit, 1000);
+  const step = (p, shown, answer) => S.next(p.rows, p.cols, shown, answer);
+  // Another picture's clues, often with several answers.
+  const thin = (p, rng) => ({ size: p.size, ...S.cluesOf(p.size, Array.from({ length: p.size * p.size }, () => (rng() < 0.5 ? 1 : 0))) });
+  let steps = 0, reasoned = 0, ok = true;
+  const walk = (p, all) => {
+    const answer = all[0];
+    let shown = start(p), left = 2000;
+    for (let s; ok && (s = step(p, shown, answer)) && left--;) {
+      steps++;
+      if (s.why) reasoned++;
+      const fits = all.filter((a) => holds(shown, a));
+      const wrong = !fresh(shown, s) || !agrees(s, answer) || (s.why && !fits.every((a) => agrees(s, a)));
+      if (wrong) { ok = false; check("a good step", false, `${S.write ? S.write(p) : p.cells} ${JSON.stringify(s)}`); }
+      shown = add(shown, s);
+    }
+    if (ok && !complete(shown, answer)) { ok = false; check("it ends with the whole answer", false, S.write ? S.write(p) : p.cells); }
+  };
+  for (const n of S.SIZES) for (const text of P[n]) walk(read(n, text), answers(read(n, text), 1));
+  check(`every puzzle, to the end: ${steps} steps, ${reasoned} with a reason`, ok && reasoned / steps > 0.6, `${reasoned} of ${steps}`);
+  const rng = Random.seeded(12);
+  let several = 0;
+  for (let t = 0; t < 80; t++) {
+    const n = S.SIZES[t % 2], list = P[n];
+    const p = thin(read(n, list[Math.floor(rng() * list.length)]), rng);
+    const all = answers(p, 60);
+    if (all.gaveUp || all.length < 2 || all.length >= 60) continue;
+    several++;
+    walk(p, all);
+  }
+  check(`and ${several} with several answers: no step claims too much`, ok && several >= 10, several);
+});
+
 done();

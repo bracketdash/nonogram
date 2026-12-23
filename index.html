@@ -68,7 +68,10 @@
             <button type="button" class="step" id="next" aria-label="Next line"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6 3l5 5-5 5" /></svg></button>
           </div>
           <p class="ps-hint panel-hint">Numbers in order, split by spaces or dots: <b>3 1 2</b>. Enter goes to the next line. Tap a clue on the board to jump to it.</p>
-          <button type="button" class="ps-btn--primary ps-btn--block" id="solve">Solve</button>
+          <div class="go">
+            <button type="button" class="ps-btn--primary" id="solve">Solve</button>
+            <button type="button" id="step">Show one line</button>
+          </div>
           <p class="ps-hint legend">Or fill in a <button type="button" class="ps-btn--link" id="random">random puzzle</button>.</p>
           <div class="ps-segmented ps-segmented--block sizes" id="sizes" role="radiogroup" aria-label="Board size">
             <button type="button" role="radio" data-size="5">5 × 5</button>

@@ -108,6 +108,21 @@
   background: var(--ps-accent);
 }
 
+/* Known to be empty, when it's shown a step at a time. */
+.sq.is-off::after {
+  background: var(--ps-muted);
+  border-radius: 50%;
+  content: "";
+  height: 18%;
+  width: 18%;
+}
+
+.sq.is-off {
+  align-items: center;
+  display: flex;
+  justify-content: center;
+}
+
 .ps-status-bar {
   margin-top: var(--ps-space-3);
 }
@@ -115,6 +130,18 @@
 .note {
   margin: var(--ps-space-2) 0 0;
   text-align: center;
+}
+
+/* Two lines tall even for one, so the buttons below stay put from step to step. */
+.note:not([hidden]) {
+  min-height: 2lh;
+}
+
+/* Solve, and a step at a time, side by side. */
+.go {
+  display: grid;
+  gap: var(--ps-space-2);
+  grid-template-columns: 1fr 1fr;
 }
 
 /* The second pane: the clue being edited, with steps either side. */

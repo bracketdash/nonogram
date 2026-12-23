@@ -24,8 +24,10 @@
     const n = s && S.SIZES.includes(s.size) ? s.size : 10;
     const good = (ls) => Array.isArray(ls) && ls.length === n &&
       ls.every((l) => Array.isArray(l) && l.length <= n && l.every((v) => Number.isInteger(v) && v >= 1 && v <= 99));
-    if (!s || !good(s.rows) || !good(s.cols)) return { ...fresh(n), solved: false };
-    return { size: n, rows: s.rows.map((l) => l.slice()), cols: s.cols.map((l) => l.slice()), solved: !!s.solved };
+    if (!s || !good(s.rows) || !good(s.cols)) return { ...fresh(n), solved: false, shown: null };
+    // What the steps so far have settled, square by square, or null when the answer isn't being shown that way.
+    const shown = Array.isArray(s.shown) && s.shown.length === n * n && s.shown.every((v) => v === S.UNKNOWN || v === S.FILLED || v === S.EMPTY) ? s.shown.slice() : null;
+    return { size: n, rows: s.rows.map((l) => l.slice()), cols: s.cols.map((l) => l.slice()), solved: !!s.solved, shown };
   }
 
   let state = normalize(null);
@@ -51,7 +53,7 @@
 
   function change(next) {
     history.push(state);
-    state = normalize({ ...next, solved: false });
+    state = normalize({ ...next, solved: false, shown: null });
     if (line >= 2 * state.size) line = 0;
     forget();
     update();
@@ -59,6 +61,7 @@
 
   function forget() {
     answer = null;
+    latest = null;
     pending++;
     show("");
   }
@@ -115,16 +118,22 @@
     colEls.forEach((el, c) => fill(el, n + c, state.cols[c], bad.cols.includes(c)));
     squares.forEach((el, i) => {
       const r = Math.floor(i / n), c = i % n;
-      el.classList.toggle("is-on", !!answer && answer[i] === 1);
+      const v = !answer ? S.UNKNOWN : state.shown ? state.shown[i] : answer[i] ? S.FILLED : S.UNKNOWN;
+      el.classList.toggle("is-on", v === S.FILLED);
+      el.classList.toggle("is-off", v === S.EMPTY);
+      el.classList.toggle("is-new", !!latest && latest.includes(i));
       el.classList.toggle("is-lit", line < n ? r === line : c === line - n);
     });
-    pictureEl.setAttribute("aria-label", answer ? `The picture, row by row: ${Array.from({ length: n }, (_, r) => answer.slice(r * n, r * n + n).map((v) => (v ? "filled" : "empty")).join(" ")).join("; ")}` : "The picture, not solved yet");
+    const names = { [S.UNKNOWN]: "not known yet", [S.FILLED]: "filled", [S.EMPTY]: "empty" };
+    const known = answer && (state.shown || answer.map((v) => (v ? S.FILLED : S.EMPTY)));
+    pictureEl.setAttribute("aria-label", known ? `The picture, row by row: ${Array.from({ length: n }, (_, r) => known.slice(r * n, r * n + n).map((v) => names[v]).join(" ")).join("; ")}` : "The picture, not solved yet");
     $("line-name").textContent = nameOf(line);
     if (document.activeElement !== clueIn) clueIn.value = clueAt(line).join(" ");
     clueIn.classList.toggle("is-invalid", line < n ? bad.rows.includes(line) : bad.cols.includes(line - n));
     $("undo").disabled = !history.canUndo();
     $("clear").disabled = !state.rows.some((l) => l.length) && !state.cols.some((l) => l.length);
     $("solve").disabled = $("clear").disabled;
+    $("step").disabled = $("solve").disabled || (!!answer && !state.shown); // all of it is up already
   }
 
   function update() {
@@ -136,10 +145,39 @@
     bar.className = "ps-status-bar" + (how ? " " + how : "");
     note.hidden = !words;
     note.textContent = words || "";
-    said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words || "No picture fits these clues." : "";
+    said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words || "No picture fits these clues." : words || "";
   }
 
-  function solve() {
+  let several = false; // whether the answer found is one of several
+  let latest = null;   // what the last step showed, to point it out
+
+  /** Show the next step of the answer and how it's known, or after a reload, just the steps shown before. */
+  function takeStep(resume) {
+    const n = state.size;
+    state.shown = state.shown || new Array(state.size * state.size).fill(S.UNKNOWN);
+    latest = null;
+    let words = "";
+    const s = resume ? null : S.next(state.rows, state.cols, state.shown, answer);
+    if (s) {
+      for (const [i, v] of s.got) state.shown[i] = v;
+      latest = s.got.map(([i]) => i);
+      line = s.line; // so it's lit on the board
+      words = `${nameOf(s.line)}. ${s.why || "No clue settles anything by itself here, so this is the whole row."}`;
+      if (several) words += " (This puzzle has more than one answer. These steps lead to one of them.)";
+    }
+    if (answer.every((v, i) => !v || state.shown[i] === S.FILLED)) {
+      state.shown = null;
+      state.solved = true;
+      show("is-done", words);
+    } else show("", words);
+    update();
+  }
+
+  /** Find the answer and show it all, or with `step`, only its next step ("resume" shows the steps shown before). */
+  function solve(step = false) {
+    if (step && answer && state.shown) { takeStep(); return; }
+    if (!step) state.shown = null;
+    latest = null;
     const mine = ++pending;
     show("is-busy");
     setTimeout(() => {
@@ -147,6 +185,7 @@
       const { rows, cols } = state;
       const bad = S.clashes(rows, cols);
       const sum = (ls) => ls.reduce((t, l) => t + l.reduce((a, b) => a + b, 0), 0);
+      let found = [];
       answer = null;
       state.solved = false;
       if (bad.rows.length || bad.cols.length) {
@@ -155,7 +194,7 @@
       } else if (sum(rows) !== sum(cols)) {
         show("is-error", `The rows fill ${sum(rows)} squares but the columns fill ${sum(cols)}. One of the clues is off.`);
       } else {
-        const found = S.solveAll(rows, cols, 2, MAX_MS);
+        found = S.solveAll(rows, cols, 2, MAX_MS);
         answer = found[0] || null;
         state.solved = !!answer && !found.gaveUp;
         if (!answer && found.gaveUp) show("is-error", "This one was taking too long, so it stopped. Check the clues.");
@@ -163,6 +202,12 @@
         else if (found.length > 1) show("is-done", "More than one picture fits these clues. Here's one.");
         else if (found.gaveUp) show("is-done", "Here's one answer. It ran out of time to check for a second.");
         else show("is-done");
+      }
+      if (step && answer) {
+        several = found.length > 1;
+        state.solved = false;
+        takeStep(step === "resume");
+        return;
       }
       update();
     }, 30);
@@ -202,7 +247,8 @@
 
   $("prev").addEventListener("click", () => goTo(line - 1));
   $("next").addEventListener("click", () => goTo(line + 1));
-  $("solve").addEventListener("click", solve);
+  $("solve").addEventListener("click", () => solve());
+  $("step").addEventListener("click", () => solve(true));
 
   sizesEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-size]");
@@ -214,7 +260,7 @@
 
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
-    state = normalize({ ...history.undo(), solved: false });
+    state = normalize({ ...history.undo(), solved: false, shown: null });
     if (line >= 2 * state.size) line = 0;
     clueIn.value = clueAt(line).join(" ");
     forget();
@@ -235,4 +281,5 @@
   load();
   draw();
   if (state.solved) solve();
+  else if (state.shown) solve("resume");
 })();

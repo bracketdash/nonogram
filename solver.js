@@ -198,6 +198,34 @@
     return solveAll(rows, cols, 1)[0] || null;
   }
 
+  /**
+   * The next line to look at, for someone solving a step at a time: { line, got,
+   * why }, or null when every filled square is known. Lines are numbered rows
+   * first, then columns; `known` is what's settled so far (UNKNOWN, FILLED or
+   * EMPTY for each square), `answer` the picture, and `got` the squares it
+   * settles as [square, FILLED or EMPTY]. It picks the line whose clue settles
+   * the most squares by itself. If none settles any, it's the row with the
+   * fewest squares left, shown whole, and `why` is empty.
+   */
+  function next(rows, cols, known, answer) {
+    const n = rows.length;
+    if (answer.every((v, i) => !v || known[i] === FILLED)) return null;
+    let best = null, row = -1, fewest = Infinity;
+    for (let k = 0; k < 2 * n; k++) {
+      const at = Array.from({ length: n }, (_, j) => (k < n ? k * n + j : j * n + k - n));
+      const now = at.map((i) => known[i]), left = now.filter((v) => v === UNKNOWN).length;
+      if (k < n && left && left < fewest) { fewest = left; row = k; }
+      const after = line(k < n ? rows[k] : cols[k - n], now);
+      if (!after) continue;
+      const got = at.map((i, j) => [i, after[j]]).filter(([, v], j) => v !== now[j]);
+      if (got.length && (!best || got.length > best.got.length)) best = { line: k, got, why: got.length === left ? "Its clue settles the whole line." : `Its clue settles ${got.length} ${got.length === 1 ? "square" : "squares"}.` };
+    }
+    if (best) return best;
+    const got = [];
+    for (let i = row * n; i < row * n + n; i++) if (known[i] === UNKNOWN) got.push([i, answer[i] ? FILLED : EMPTY]);
+    return { line: row, got, why: "" };
+  }
+
   /** Clues from a picture. */
   function cluesOf(n, pic) {
     return {
@@ -222,7 +250,7 @@
     return `${join(p.rows)}|${join(p.cols)}`;
   }
 
-  const api = { SIZES, UNKNOWN, FILLED, EMPTY, need, clueOf, check, clashes, line, solveAll, solve, cluesOf, readClue, parse, write };
+  const api = { SIZES, UNKNOWN, FILLED, EMPTY, need, clueOf, check, clashes, line, solveAll, solve, next, cluesOf, readClue, parse, write };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NonogramSolver = api;
 })(typeof window !== "undefined" ? window : this);
