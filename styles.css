@@ -210,8 +210,3 @@
 @media (min-width: 960px) {
   .ps-pane > .edit { margin-top: 0; }
 }
-
-/* The Auto button (autoplay.js). */
-.autoplay { align-items: center; display: inline-flex; gap: 6px; justify-content: center; }
-.autoplay svg { fill: currentColor; height: 16px; width: 16px; }
-.autoplay[aria-pressed="false"] .stop, .autoplay[aria-pressed="true"] .go { display: none; }

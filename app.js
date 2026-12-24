@@ -238,33 +238,33 @@
     clueIn.value = clueAt(line).join(" ");
   }
 
-  let next = 0;
-  const auto = Autoplay($("auto"), {
+  const auto = Playset.autoplay($("auto"), {
     rate,
     step() {
       if (bar.classList.contains("is-busy")) return 60;
+      if (bar.classList.contains("is-error")) return undefined; // the words say what is wrong with the clues
       if (answer && !state.shown) return undefined;
-      const n = state.size;
       solve(true);
       if (bar.classList.contains("is-busy")) return 60;
-      if (!state.solved) return 260 + n * 24;
-      if (again) {
-        clearTimeout(next);
-        next = setTimeout(function go() {
-          if (document.querySelector("dialog[open]")) { next = setTimeout(go, 500); return; }
-          random();
-          auto.start();
-        }, 3000);
-      }
-      return undefined;
+      return state.solved ? undefined : 260 + state.size * 24;
     },
+    again: () => again && !!state.solved,
+    restart: random,
+    pause: 3000,
     onChange(on) {
-      if (on) clearTimeout(next); // (it also stops by itself at the end, with the next one on its way)
       // With nothing to solve, or with it solved already, start on a new one.
       if (on && ($("solve").disabled || (answer && !state.shown))) random();
       if (!on) update();
     },
   });
+
+  /** Change to another puzzle; Auto, if it's on, carries on with it. */
+  function renew(change) {
+    const on = auto.on;
+    auto.stop();
+    change();
+    if (on) auto.start();
+  }
 
   function goTo(k) {
     line = (k + 2 * state.size) % (2 * state.size);
@@ -309,10 +309,7 @@
     const b = e.target.closest("[data-size]");
     const n = b && +b.dataset.size;
     if (!n || n === state.size) return;
-    clearTimeout(next);
-    line = 0;
-    change(fresh(n));
-    if (auto.on) random();
+    renew(() => { line = 0; change(fresh(n)); }); // (with nothing to solve, Auto starts on a random one)
   });
 
   /** Is this the same puzzle, whatever is shown of its answer? */
@@ -326,7 +323,6 @@
 
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
-    clearTimeout(next);
     auto.stop();
     const was = state;
     state = normalize(history.undo());
@@ -342,10 +338,10 @@
     showAgain();
   });
 
-  $("clear").addEventListener("click", () => { clearTimeout(next); auto.stop(); line = 0; change(fresh(state.size)); clueIn.value = ""; });
+  $("clear").addEventListener("click", () => { auto.stop(); line = 0; change(fresh(state.size)); clueIn.value = ""; });
 
-  $("random").addEventListener("click", () => { clearTimeout(next); random(); });
-  $("again").addEventListener("change", (e) => { again = e.target.checked; if (!again) clearTimeout(next); save(); });
+  $("random").addEventListener("click", () => renew(random));
+  $("again").addEventListener("change", (e) => { again = e.target.checked; save(); });
   addEventListener("pagehide", save);
 
   window.NonogramApp = { get state() { return state; }, auto };
