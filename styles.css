@@ -137,12 +137,28 @@
   min-height: 2lh;
 }
 
-/* Solve, and a step at a time, side by side. */
+/* Solve, a step at a time, and Auto, side by side. */
 .go {
   display: grid;
   gap: var(--ps-space-2);
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr 1.25fr 1fr;
 }
+
+.go > button { padding-inline: 6px; white-space: nowrap; }
+
+/* The squares a step settles appear one after another (app.js sets the delays). */
+.sq.is-new.is-on { animation: fill-in 200ms backwards; }
+.sq.is-new.is-off::after { animation: fill-in 200ms backwards; animation-delay: inherit; }
+
+@keyframes fill-in {
+  from { opacity: 0; transform: scale(0.4); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sq.is-new.is-on, .sq.is-new.is-off::after { animation: none; }
+}
+
+.ps-options { margin: var(--ps-space-3) 0; }
 
 /* The second pane: the clue being edited, with steps either side. */
 .edit {
@@ -194,3 +210,8 @@
 @media (min-width: 960px) {
   .ps-pane > .edit { margin-top: 0; }
 }
+
+/* The Auto button (autoplay.js). */
+.autoplay { align-items: center; display: inline-flex; gap: 6px; justify-content: center; }
+.autoplay svg { fill: currentColor; height: 16px; width: 16px; }
+.autoplay[aria-pressed="false"] .stop, .autoplay[aria-pressed="true"] .go { display: none; }

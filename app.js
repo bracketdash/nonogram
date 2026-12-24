@@ -35,6 +35,7 @@
   let line = 0; // the line being edited: rows are 0 to n − 1, columns n to 2n − 1
   let answer = null;
   let pending = 0;
+  let again = false; // Auto goes on to another puzzle
 
   const clueAt = (k) => (k < state.size ? state.rows[k] : state.cols[k - state.size]);
   const nameOf = (k) => (k < state.size ? `Row ${k + 1}` : `Column ${k - state.size + 1}`);
@@ -44,11 +45,12 @@
     if (!saved || typeof saved !== "object") return;
     state = normalize(saved.state);
     history = Playset.store.history(HISTORY_LIMIT, saved.history, normalize);
+    again = saved.again === true;
     if (Number.isInteger(saved.line) && saved.line >= 0 && saved.line < 2 * state.size) line = saved.line;
   }
 
   function save() {
-    Playset.store.write(STORAGE_KEY, { state, line, history: history.list }, { shrink: () => history.halve() });
+    Playset.store.write(STORAGE_KEY, { state, line, history: history.list, again }, { shrink: () => history.halve() });
   }
 
   function change(next) {
@@ -95,6 +97,8 @@
     sizesEl.querySelectorAll("[data-size]").forEach((b) => b.setAttribute("aria-checked", String(+b.dataset.size === n)));
   }
 
+  const rate = () => window.AnimationSpeed?.rate() ?? 1;
+
   function draw() {
     build();
     const n = state.size;
@@ -121,7 +125,9 @@
       const v = !answer ? S.UNKNOWN : state.shown ? state.shown[i] : answer[i] ? S.FILLED : S.UNKNOWN;
       el.classList.toggle("is-on", v === S.FILLED);
       el.classList.toggle("is-off", v === S.EMPTY);
-      el.classList.toggle("is-new", !!latest && latest.includes(i));
+      const order = latest ? latest.indexOf(i) : -1;
+      el.classList.toggle("is-new", order >= 0);
+      if (order >= 0) el.style.animationDelay = `${Math.round((order * 24) / rate())}ms`;
       el.classList.toggle("is-lit", line < n ? r === line : c === line - n);
     });
     const names = { [S.UNKNOWN]: "not known yet", [S.FILLED]: "filled", [S.EMPTY]: "empty" };
@@ -138,14 +144,14 @@
 
   function update() {
     draw();
-    save();
+    if (!auto.on || state.solved) save(); // (it saves when it stops, too)
   }
 
   function show(how, words) {
     bar.className = "ps-status-bar" + (how ? " " + how : "");
     note.hidden = !words;
     note.textContent = words || "";
-    said.textContent = how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words || "No picture fits these clues." : words || "";
+    said.textContent = auto.on && how !== "is-done" ? "" : how === "is-done" ? `Solved. ${words || ""}`.trim() : how === "is-error" ? words || "No picture fits these clues." : words || "";
   }
 
   let several = false; // whether the answer found is one of several
@@ -222,6 +228,44 @@
     }, 30);
   }
 
+  /** Fill in a puzzle of this size, one with exactly one answer. */
+  let lastPuzzle = null;
+  function random() {
+    const text = Playset.random.another(NonogramPuzzles[state.size], lastPuzzle);
+    lastPuzzle = text;
+    line = 0;
+    change(S.parse(text));
+    clueIn.value = clueAt(line).join(" ");
+  }
+
+  let next = 0;
+  const auto = Autoplay($("auto"), {
+    rate,
+    step() {
+      if (bar.classList.contains("is-busy")) return 60;
+      if (answer && !state.shown) return undefined;
+      const n = state.size;
+      solve(true);
+      if (bar.classList.contains("is-busy")) return 60;
+      if (!state.solved) return 260 + n * 24;
+      if (again) {
+        clearTimeout(next);
+        next = setTimeout(function go() {
+          if (document.querySelector("dialog[open]")) { next = setTimeout(go, 500); return; }
+          random();
+          auto.start();
+        }, 3000);
+      }
+      return undefined;
+    },
+    onChange(on) {
+      if (on) clearTimeout(next); // (it also stops by itself at the end, with the next one on its way)
+      // With nothing to solve, or with it solved already, start on a new one.
+      if (on && ($("solve").disabled || (answer && !state.shown))) random();
+      if (!on) update();
+    },
+  });
+
   function goTo(k) {
     line = (k + 2 * state.size) % (2 * state.size);
     clueIn.value = clueAt(line).join(" ");
@@ -233,20 +277,22 @@
   boardEl.addEventListener("click", (e) => {
     const b = e.target.closest(".line");
     if (!b) return;
+    auto.stop();
     goTo(+b.dataset.line);
     if (e.detail !== 0) clueIn.focus({ preventScroll: true });
   });
 
+  clueIn.addEventListener("focus", () => auto.stop());
   clueIn.addEventListener("input", () => {
     const clue = S.readClue(clueIn.value).map((v) => Math.min(v, 99));
     const n = state.size, now = clueAt(line);
     if (clue.join() === now.join()) return;
     // A clue can't have more numbers than squares; anything past that is dropped.
-    const next = { ...state, rows: state.rows.slice(), cols: state.cols.slice() };
+    const changed = { ...state, rows: state.rows.slice(), cols: state.cols.slice() };
     const keep = clue.slice(0, n);
-    if (line < n) next.rows[line] = keep; else next.cols[line - n] = keep;
+    if (line < n) changed.rows[line] = keep; else changed.cols[line - n] = keep;
     if (keep.join() === now.join()) return;
-    change(next);
+    change(changed);
   });
 
   clueIn.addEventListener("keydown", (e) => {
@@ -256,15 +302,17 @@
 
   $("prev").addEventListener("click", () => goTo(line - 1));
   $("next").addEventListener("click", () => goTo(line + 1));
-  $("solve").addEventListener("click", () => solve());
-  $("step").addEventListener("click", () => solve(true));
+  $("solve").addEventListener("click", () => { auto.stop(); solve(); });
+  $("step").addEventListener("click", () => { auto.stop(); solve(true); });
 
   sizesEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-size]");
     const n = b && +b.dataset.size;
     if (!n || n === state.size) return;
+    clearTimeout(next);
     line = 0;
     change(fresh(n));
+    if (auto.on) random();
   });
 
   /** Is this the same puzzle, whatever is shown of its answer? */
@@ -278,6 +326,8 @@
 
   $("undo").addEventListener("click", () => {
     if (!history.canUndo()) return;
+    clearTimeout(next);
+    auto.stop();
     const was = state;
     state = normalize(history.undo());
     if (line >= 2 * state.size) line = 0;
@@ -292,18 +342,15 @@
     showAgain();
   });
 
-  $("clear").addEventListener("click", () => { line = 0; change(fresh(state.size)); clueIn.value = ""; });
+  $("clear").addEventListener("click", () => { clearTimeout(next); auto.stop(); line = 0; change(fresh(state.size)); clueIn.value = ""; });
 
-  let lastPuzzle = null;
-  $("random").addEventListener("click", () => {
-    const text = Playset.random.another(NonogramPuzzles[state.size], lastPuzzle);
-    lastPuzzle = text;
-    line = 0;
-    change(S.parse(text));
-    clueIn.value = clueAt(line).join(" ");
-  });
+  $("random").addEventListener("click", () => { clearTimeout(next); random(); });
+  $("again").addEventListener("change", (e) => { again = e.target.checked; if (!again) clearTimeout(next); save(); });
+  addEventListener("pagehide", save);
 
+  window.NonogramApp = { get state() { return state; }, auto };
   load();
+  $("again").checked = again;
   draw();
   showAgain();
 })();
