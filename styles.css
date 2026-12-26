@@ -1,4 +1,4 @@
-/* Nonogram Solver: only what's particular to this app.
+/* Nonogram: only what's particular to this app.
    The frame and colors come from Playset (playset.css). */
 
 /* The board: column clues across the top, row clues down the left, the picture
@@ -137,15 +137,6 @@
   min-height: 2lh;
 }
 
-/* Solve, a step at a time, and Auto, side by side. */
-.go {
-  display: grid;
-  gap: var(--ps-space-2);
-  grid-template-columns: 1fr 1.25fr 1fr;
-}
-
-.go > button { padding-inline: 6px; white-space: nowrap; }
-
 /* The squares a step settles appear one after another (app.js sets the delays). */
 .sq.is-new.is-on { animation: fill-in 200ms backwards; }
 .sq.is-new.is-off::after { animation: fill-in 200ms backwards; animation-delay: inherit; }
@@ -158,14 +149,12 @@
   .sq.is-new.is-on, .sq.is-new.is-off::after { animation: none; }
 }
 
-.ps-options { margin: var(--ps-space-3) 0; }
-
 /* The second pane: the clue being edited, with steps either side. */
 .edit {
   align-items: flex-end;
   display: flex;
   gap: var(--ps-space-2);
-  margin-top: var(--ps-space-4);
+  margin: 0 0 var(--ps-space-3);
 }
 
 .edit-field {
@@ -197,16 +186,44 @@
   stroke-width: 2;
 }
 
-.panel-hint {
-  margin: var(--ps-space-2) 0 var(--ps-space-3);
-  text-align: center;
+/* ---------- playing ---------- */
+
+/* A clue its line matches turns pale. */
+.line.is-full { color: var(--ps-muted); font-weight: var(--ps-weight-medium); }
+.picture .sq { border-radius: 0; min-height: 0; min-width: 0; padding: 0; }
+.picture .sq:disabled { opacity: 1; }
+.board.is-playing .picture { cursor: pointer; touch-action: none; }
+.board.is-playing .sq:focus-visible { outline: 2px solid var(--ps-accent); outline-offset: -2px; z-index: 1; }
+
+/* The second pane: what a tap does, the pad, the moves, then the hints. */
+.panel-hint { margin: var(--ps-space-3) 0; text-align: center; }
+.pad { margin: 0 auto var(--ps-space-3); }
+.pad .ps-key svg { display: block; margin: 0 auto; }
+.moves { margin: 0 0 var(--ps-space-3); }
+
+.go {
+  display: flex;
+  gap: var(--ps-space-2);
+  margin-bottom: var(--ps-space-4);
 }
 
-.legend {
-  margin: var(--ps-space-3) 0;
-  text-align: center;
+.go > button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
 }
+
+.sizes { margin-top: var(--ps-space-3); }
+.ps-pane .ps-options { margin-top: var(--ps-space-3); }
+
+/* These set a display of their own, which would beat the hidden attribute. */
+[data-for][hidden], .go > button[hidden], .sums[hidden] { display: none; }
 
 @media (min-width: 960px) {
-  .ps-pane > .edit { margin-top: 0; }
+  .panel-hint { margin-top: 0; }
+}
+
+@media (max-width: 350px) {
+  .go { gap: 6px; }
+  .go > button { font-size: var(--ps-text-sm); padding-inline: 6px; }
 }

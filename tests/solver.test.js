@@ -1,4 +1,4 @@
-// Nonogram Solver checks. Run with: npm test, or node tests/solver.test.js
+// Nonogram checks. Run with: npm test, or node tests/solver.test.js
 // The solver is checked against plain searches written here from scratch: every
 // way to fill a line, and every picture of a small board.
 const { check, eq, section, done } = require("./check.js").suite();

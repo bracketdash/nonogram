@@ -1,7 +1,7 @@
 {
   "name": "nonogram",
   "private": true,
-  "description": "Type in a nonogram's row and column clues and see the picture they hide, solved line by line. 5 × 5 up to 20 × 20.",
+  "description": "Play nonograms, 5 × 5 up to 20 × 20, with or without hints, or put in a puzzle's clues to see its picture.",
   "scripts": {
     "test": "node --test",
     "stamp": "node tools/stamp.js"
