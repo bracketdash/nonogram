@@ -1,4 +1,4 @@
-/* Nonogram: the page. The rules and the solver live in solver.js; play.js has the moves, hints, Auto and saving. */
+/* Nonogram: the page. The rules and the solver live in solver.js; Playset.puzzle has the moves, hints, Auto and saving. */
 (() => {
   "use strict";
   const S = window.NonogramSolver;
@@ -45,7 +45,6 @@
     });
   }
 
-  const rate = () => window.AnimationSpeed?.rate() ?? 1;
 
   function draw(page) {
     const p = page.puzzle, n = p.size, { setup } = page;
@@ -79,7 +78,7 @@
       el.classList.toggle("is-on", v === FILLED);
       el.classList.toggle("is-off", v === EMPTY);
       el.classList.toggle("is-new", order >= 0);
-      el.style.animationDelay = order >= 0 ? `${Math.round((order * 24) / rate())}ms` : "";
+      el.style.animationDelay = order >= 0 ? `${Math.round((order * 24) / Playset.speed.rate())}ms` : "";
       el.classList.toggle("is-lit", line < n ? r === line : c === line - n);
       el.disabled = setup;
       el.tabIndex = i === page.selected ? 0 : -1;
@@ -90,8 +89,8 @@
     clueIn.classList.toggle("is-invalid", line < n ? bad.rows.includes(line) : bad.cols.includes(line - n));
   }
 
-  const page = window.PuzzlePage({
-    key: "nonogram",
+  const page = Playset.puzzle({
+    storageKey: "nonogram",
     most: EMPTY,
     things: "squares",
     none: "No picture fits these clues.",
